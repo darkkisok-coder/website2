@@ -1,109 +1,139 @@
+"use client";
 
-import Link from "next/link";
+import { useState } from "react";
 
-const features = [
-  {
-    icon: "🎮",
-    title: "Mini Games",
-    description: "Explore games and challenge other players.",
-    href: "/games",
-  },
-  {
-    icon: "🏆",
-    title: "Leaderboard",
-    description: "Discover the top players in our community.",
-    href: "/leaderboard",
-  },
-  {
-    icon: "👤",
-    title: "Your Account",
-    description: "Manage your profile and settings.",
-    href: "/dashboard",
-  },
-  {
-    icon: "💰",
-    title: "Wallet",
-    description: "View your balance and transaction history.",
-    href: "/wallet",
-  },
-];
+type Verification = {
+  phrase: string;
+  robloxUsername: string;
+  robloxUserId: string;
+  expiresAt: string;
+};
 
-export default function Home() {
+export default function VerifyPage() {
+  const [robloxUsername, setRobloxUsername] = useState("");
+  const [verification, setVerification] = useState<Verification | null>(null);
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  async function startVerification() {
+    setLoading(true);
+    setMessage("");
+    setVerification(null);
+
+    try {
+      const response = await fetch("/api/roblox/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ robloxUsername }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setMessage(data.error || "Could not start verification.");
+      } else {
+        setVerification(data);
+      }
+    } catch {
+      setMessage("Something went wrong. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function finishVerification() {
+    setLoading(true);
+    setMessage("");
+
+    try {
+      const response = await fetch("/api/roblox/verify", {
+        method: "POST",
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setMessage(data.error || "Verification failed.");
+      } else {
+        setMessage(`Successfully verified @${data.robloxUsername}!`);
+        setVerification(null);
+      }
+    } catch {
+      setMessage("Something went wrong. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
-    <main className="min-h-screen bg-slate-50 text-slate-900">
-      <nav className="flex items-center justify-between border-b border-slate-200 bg-white px-8 py-5">
-        <Link href="/" className="text-2xl font-black">
-          GAME<span className="text-blue-600">HUB</span>
-        </Link>
+    <main className="min-h-screen flex items-center justify-center bg-gray-950 p-6 text-white">
+      <div className="w-full max-w-md rounded-2xl border border-gray-800 bg-gray-900 p-8">
+        <h1 className="mb-2 text-3xl font-bold">Verify your Roblox account</h1>
+        <p className="mb-6 text-gray-400">
+          Link your Roblox account to GameHub.
+        </p>
 
-        <div className="flex items-center gap-6">
-          <Link href="/games">Games</Link>
-          <Link href="/leaderboard">Leaderboard</Link>
-          <Link
-            href="/login"
-            className="rounded-xl bg-blue-600 px-5 py-2.5 font-semibold text-white"
-          >
-            Sign in
-          </Link>
-        </div>
-      </nav>
+        {!verification ? (
+          <div className="space-y-4">
+            <label className="block text-sm text-gray-300">
+              Roblox username
+            </label>
 
-      <section className="mx-auto max-w-6xl px-8 py-24">
-        <div className="max-w-2xl">
-          <span className="rounded-full bg-blue-100 px-4 py-2 text-sm font-semibold text-blue-700">
-            Welcome to GameHub
-          </span>
+            <input
+              value={robloxUsername}
+              onChange={(event) => setRobloxUsername(event.target.value)}
+              placeholder="Enter your Roblox username"
+              className="w-full rounded-lg border border-gray-700 bg-gray-800 p-3 text-white outline-none focus:border-blue-500"
+            />
 
-          <h1 className="mt-8 text-5xl font-black tracking-tight md:text-7xl">
-            Your games.
-            <br />
-            Your community.
-            <br />
-            <span className="text-blue-600">Your experience.</span>
-          </h1>
-
-          <p className="mt-6 max-w-lg text-lg leading-8 text-slate-500">
-            Join the community, explore games and compete with
-            players from around the world.
-          </p>
-
-          <div className="mt-9 flex flex-wrap gap-4">
-            <Link
-              href="/games"
-              className="rounded-xl bg-blue-600 px-7 py-4 font-bold text-white hover:bg-blue-700"
+            <button
+              onClick={startVerification}
+              disabled={loading || !robloxUsername.trim()}
+              className="w-full rounded-lg bg-blue-600 p-3 font-semibold hover:bg-blue-500 disabled:opacity-50"
             >
-              Explore games →
-            </Link>
-
-            <Link
-              href="/register"
-              className="rounded-xl border border-slate-200 bg-white px-7 py-4 font-bold hover:bg-slate-100"
-            >
-              Create account
-            </Link>
+              {loading ? "Please wait..." : "Start verification"}
+            </button>
           </div>
-        </div>
+        ) : (
+          <div className="space-y-4">
+            <p className="text-gray-300">
+              Log in to Roblox and put this phrase in your profile bio:
+            </p>
 
-        <div className="mt-24 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {features.map((feature) => (
-            <Link
-              key={feature.title}
-              href={feature.href}
-              className="rounded-2xl border border-slate-200 bg-white p-7 transition hover:-translate-y-1 hover:shadow-lg"
+            <div className="rounded-lg bg-gray-800 p-4 text-center text-xl font-bold tracking-wide">
+              {verification.phrase}
+            </div>
+
+            <a
+              href={`https://www.roblox.com/users/${verification.robloxUserId}/profile`}
+              target="_blank"
+              rel="noreferrer"
+              className="block text-center text-blue-400 underline"
             >
-              <div className="mb-5 text-3xl">{feature.icon}</div>
-              <h2 className="text-xl font-bold">{feature.title}</h2>
-              <p className="mt-3 text-sm leading-6 text-slate-500">
-                {feature.description}
-              </p>
-            </Link>
-          ))}
-        </div>
-      </section>
+              Open your Roblox profile
+            </a>
 
-      <footer className="border-t border-slate-200 bg-white px-8 py-8 text-center text-sm text-slate-400">
-        © 2026 GameHub. All rights reserved.
-      </footer>
+            <p className="text-sm text-gray-400">
+              The phrase expires at{" "}
+              {new Date(verification.expiresAt).toLocaleTimeString()}.
+            </p>
+
+            <button
+              onClick={finishVerification}
+              disabled={loading}
+              className="w-full rounded-lg bg-green-600 p-3 font-semibold hover:bg-green-500 disabled:opacity-50"
+            >
+              {loading ? "Checking..." : "Verify account"}
+            </button>
+          </div>
+        )}
+
+        {message && (
+          <p className="mt-4 text-center text-sm text-yellow-400">
+            {message}
+          </p>
+        )}
+      </div>
     </main>
   );
 }
